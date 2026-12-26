@@ -81,3 +81,7 @@ Trained weights are not included. The full chain was run on the laboratory machi
 ```
 
 The fall-risk model comes from: M. Vogel and T. Shibata, *From Detection to Estimation: Continuous Fall Risk for Assistive Robotics*, RESTCON 2026, pp. 104–112.
+
+## License
+
+The code is released under the [MIT License](LICENSE). It does not cover the UP-Fall data nor the packages the code depends on. In particular, the pose extraction uses Ultralytics YOLO, which has its own license.
