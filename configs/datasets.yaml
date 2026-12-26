@@ -1,0 +1,64 @@
+# configs/datasets.yaml
+# All preprocessing scripts read this file via --dataset argument.
+# Every dataset uses recursive search — no hardcoded directory structures.
+target_fps: 30
+n_joints: 13
+keep_indices: [0, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]  # COCO 17 → 13
+window_size: 30
+window_stride: 1
+datasets:
+  URFD:
+    raw_dir: data/raw/URFD
+    native_fps: 30
+    input_type: video
+    extensions: [".mp4"]
+    crop: sbs_right
+  Le2i:
+    raw_dir: data/raw/Le2i
+    native_fps: 25
+    input_type: video
+    extensions: [".mp4", ".avi", ".AVI"]
+    crop: none
+  UP-Fall:
+    raw_dir: data/raw/UP-Fall
+    native_fps: 18
+    input_type: image_sequence
+    extensions: [".png"]
+    zip_filter: "Camera1"
+    crop: none
+  CMDFall:
+    raw_dir: data/raw/CMDFall
+    native_fps: 20
+    input_type: video
+    extensions: [".mp4", ".avi"]
+    crop: none
+  GMDCSA:
+    raw_dir: data/raw/GMDCSA24
+    native_fps: 30
+    input_type: video
+    extensions: [".mp4", ".avi"]
+    crop: none
+  CAUCA:
+    raw_dir: data/raw/CAUCAFall
+    native_fps: 23
+    input_type: video
+    extensions: [".mp4", ".avi"]
+    crop: none
+  EDF:
+    raw_dir: data/raw/EDF
+    native_fps: 30
+    input_type: video
+    extensions: [".mp4"]
+    crop: none
+  OCCU:
+    raw_dir: data/raw/OCCU
+    native_fps: 30
+    input_type: video
+    extensions: [".mp4"]
+    crop: none
+  MCFD:
+    raw_dir: data/raw/MCFD
+    native_fps: 120
+    input_type: video
+    extensions: [".avi"]
+    crop: none

@@ -1,0 +1,15 @@
+data/
+weights/
+logs/
+results/checkpoints/
+results/prevision*/
+*.pth
+*.pt
+*.npy
+*.npz
+__pycache__/
+venv/
+.venv/
+*.jpg
+*.mp4
+*.zip

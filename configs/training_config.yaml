@@ -1,0 +1,119 @@
+# ============================================================
+# Training Configuration — All Strategies
+# ============================================================
+
+# --- Data ---
+data:
+  dataset: "URFD"
+  raw_dir: "data/raw/urfd"
+  processed_dir: "data/processed"
+  annotations_dir: "data/annotations"
+
+  skeleton_format: "yolov11-pose"
+  num_joints: 17
+  num_coords: 3                  # x, y, confidence
+
+  # Sliding window parameters
+  # Stride and output_dir are set at generation time via make_windows.py:
+  #   python preprocessing/make_windows.py --stride_train 1 --stride_test 15
+  window_size: 30                # frames per sample (~1 sec at 30fps)
+
+  # Risk label construction (Strategy 2 & 3)
+  transient_window: 60           # ~2 sec at 30fps — frames before fall labeled transient
+
+# --- Class Labels ---
+classes:
+  stable: 0
+  transient: 1
+  fall: 2
+  num_classes: 3
+
+# --- Training General ---
+training:
+  device: "cuda"
+  num_epochs: 100
+  early_stopping_patience: 15
+
+  optimizer: "AdamW"
+  learning_rate: 0.001
+  weight_decay: 0.0001           # Uniform across all models (lstm / transformer / mamba)
+  lr_scheduler: "CosineAnnealingLR"
+  lr_min: 0.00001
+
+  batch_size: 32
+  num_workers: 4
+  grad_clip: 1.0
+  seed: 42
+
+# --- Strategy 1: Discrete Classification ---
+strategy1:
+  description: "DGNN + Temporal model → classifier head. Validates pipeline vs baselines."
+  output_head: "classifier"
+
+  loss:
+    ce_weight: 1.0
+    temporal_smooth_weight: 0.1
+    class_weights: [0.2, 1.0, 2.0]  # [stable, transient, fall]
+
+  metrics:
+    - accuracy
+    - f1_macro
+    - anticipation_horizon
+    - confusion_matrix
+
+# --- Strategy 2: Continuous Risk Modeling ---
+strategy2:
+  description: "DGNN + Mamba SSM → risk head. Core contribution."
+  output_head: "risk"
+
+  loss:
+    anchor_weight: 1.0
+    anchor_margin_stable: 0.1    # r_t < 0.1 on stable frames
+    anchor_margin_fall: 0.9      # r_t > 0.9 at fall frame
+    ordinal_weight: 0.5
+    smooth_weight: 0.1
+
+  metrics:
+    - risk_curve_auc
+    - lead_time_ms
+    - decision_stability
+    - false_positive_rate
+
+  intervention_threshold: 0.5
+  hysteresis:
+    upper: 0.65
+    lower: 0.35
+
+# --- Strategy 3: Multi-task ---
+strategy3:
+  description: "Both heads simultaneously."
+  output_head: "multitask"
+  loss:
+    alpha: 1.0
+
+# --- Baselines ---
+baselines:
+  lstm:
+    hidden_size: 256
+    num_layers: 2
+    dropout: 0.5
+    bidirectional: false
+
+  transformer:
+    d_model: 128
+    nhead: 8
+    num_encoder_layers: 2
+    dim_feedforward: 256
+    dropout: 0.1
+
+# --- Checkpointing & Logging ---
+logging:
+  log_dir: "results/logs"
+  checkpoint_dir: "results/checkpoints"
+  save_best_only: true
+  log_every_n_steps: 10
+
+# --- Real-time Constraints ---
+realtime:
+  target_latency_ms: 50
+  target_fps: 30

@@ -1,0 +1,53 @@
+# ============================================================
+# Mamba SSM Temporal Module Configuration — FULL POWER (Test 3)
+# Reference: Gu & Dao, 2023 — "Mamba: Linear-Time Sequence Modeling"
+# ============================================================
+
+model:
+  name: "Mamba-FullPower"
+
+  # --- Input ---
+  # NOTE: input_dim is informative only — never read by build_mamba_module().
+  # The actual input dimension is determined by fall_model.py:
+  # DGNN output (128) + velocity (128) = 256, which must equal d_model below.
+  input_dim: 256           # [g_t, Δg_t] features — must match d_model
+
+  # --- Mamba Core (SSM) ---
+  # Mamba is a selective SSM: z_{t+1} = f(z_t, g_t)
+  # The latent state z_t IS our fall risk carrier.
+  d_model: 256             # ← CRITICAL: 128→256 to handle [g_t, Δg_t] without bottleneck
+                           # Selective Scan can decide which features to prioritize
+  d_state: 64              # SSM state dimension — controls capacity for modeling temporal dynamics
+                           # Higher values allow for more complex temporal modeling
+  d_conv: 4                # local convolution width
+  expand: 3                # expansion factor (d_inner = 4 * 256 = 1024)
+
+  num_layers: 3            # Number of stacked Mamba layers (SSM blocks)
+
+  # --- Latent State ---
+  # z_t is NOT explicitly extracted — it's implicit in the SSM hidden state.
+  # What we expose downstream: the sequence of Mamba output vectors h_t ∈ R^{d_model}
+  latent_dim: 256          # Output dim of Mamba = d_model (= h_t dimension)
+
+  # --- Regularization ---
+  dropout: 0.1
+
+  # --- Implementation Note ---
+  # We use the 'mamba-ssm' package (pip install mamba-ssm).
+  # Requires CUDA. Falls back to manual implementation if unavailable.
+  # The selective scan mechanism makes Mamba O(L) vs O(L^2) for Transformers.
+  
+# --- Training Configuration ---
+# NOTE: learning_rate and weight_decay are now read from training_config.yaml
+# and applied uniformly across all models (lstm / transformer / mamba)
+# for fair comparison. Values below are kept for reference only.
+training:
+  weight_decay: 0.0001     # unified — same as lstm and transformer baselines
+  scheduler: 'cosine'      # CosineAnnealingLR for smooth convergence
+  
+# --- Design Rationale ---
+# 1. d_state=64: Enough capacity to model limb inertia and momentum evolution
+# 2. expand=4: Better non-linear separation in internal projections (1024-dim)
+# 3. d_conv=4: Local convolution for short-range temporal patterns
+# 4. Velocity features Δg_t: dx/dt aligns naturally with SSM recurrence math
+# 5. dropout=0.1 + weight_decay=0.0001: Regularization unified with baselines

@@ -1,0 +1,88 @@
+# ============================================================
+# DGNN Spatial Encoder Configuration
+# Reference: Shi et al., CVPR 2019
+# ============================================================
+
+model:
+  name: "DGNN"
+
+  # --- Input ---
+  num_joints: 13           # 17 COCO keypoints minus 4 facial landmarks
+                           # Removed: Left Eye(2), Right Eye(3), Left Ear(4), Right Ear(5)
+                           # Kept: Nose(1) — relevant for cephalic instability dynamics
+  in_channels: 2           # (x, y) relative to upper body center — no z, no confidence
+  num_frames: 30           # Sliding window (~1 sec at 30fps)
+
+  # --- Keypoint Selection ---
+  # COCO indices are 1-based (YOLO26 convention)
+  # We remap to 0-based internally after selection
+  selected_coco_indices:   # 1-based YOLO26 indices kept
+    - 1   # Nose
+    - 6   # Left Shoulder
+    - 7   # Right Shoulder
+    - 8   # Left Elbow
+    - 9   # Right Elbow
+    - 10  # Left Wrist
+    - 11  # Right Wrist
+    - 12  # Left Hip
+    - 13  # Right Hip
+    - 14  # Left Knee
+    - 15  # Right Knee
+    - 16  # Left Ankle
+    - 17  # Right Ankle
+
+  # Internal 0-based mapping after selection:
+  #  0: Nose          1: Left Shoulder   2: Right Shoulder
+  #  3: Left Elbow    4: Right Elbow     5: Left Wrist
+  #  6: Right Wrist   7: Left Hip        8: Right Hip
+  #  9: Left Knee    10: Right Knee     11: Left Ankle
+  # 12: Right Ankle
+
+  # --- Graph Structure ---
+  graph:
+    layout: "custom_13"
+    strategy: "directed"   # Directed edges: proximal → distal
+    max_hop: 1
+
+    # Directed edges (source_idx, target_idx) — 0-based internal indices
+    # Convention: proximal → distal (anatomical hierarchy)
+    edges:
+      # Head
+      - [1, 0]   # Left Shoulder → Nose
+      - [2, 0]   # Right Shoulder → Nose
+      # Left arm
+      - [1, 3]   # Left Shoulder → Left Elbow
+      - [3, 5]   # Left Elbow → Left Wrist
+      # Right arm
+      - [2, 4]   # Right Shoulder → Right Elbow
+      - [4, 6]   # Right Elbow → Right Wrist
+      # Torso
+      - [1, 2]   # Left Shoulder → Right Shoulder
+      - [1, 7]   # Left Shoulder → Left Hip
+      - [2, 8]   # Right Shoulder → Right Hip
+      - [7, 8]   # Left Hip → Right Hip
+      # Left leg
+      - [7, 9]   # Left Hip → Left Knee
+      - [9, 11]  # Left Knee → Left Ankle
+      # Right leg
+      - [8, 10]  # Right Hip → Right Knee
+      - [10, 12] # Right Knee → Right Ankle
+
+  # --- Network Architecture ---
+  layers:
+    num_gcn_layers: 4
+    hidden_channels:
+      - 64
+      - 64
+      - 128
+      - 128
+    output_channels: 128   # g_t ∈ R^128 — must match mamba_config input_dim
+
+  # --- Regularization ---
+  dropout: 0.3  # Reduced from 0.5 for better stability on small datasets
+  batch_norm: true
+
+  # --- Important ---
+  # No classification head — DGNN is spatial encoder only.
+  # TCN layers from Shi et al. original paper are NOT used (Mamba handles temporal).
+  # Output: g_t ∈ R^{128}, one vector per frame.
